@@ -189,153 +189,117 @@ def process_extraction(
 if page == "Expense Chat":
 
     st.header("💬 Expense Chat")
-
     st.write(
-        "Send an expense message or upload a receipt image."
+        "Describe an expense in the chat below, or attach a receipt "
+        "and send it with a short message."
     )
 
-    # Display previous messages
+    # Display the conversation history
     for message in st.session_state.messages:
-
         with st.chat_message(message["role"]):
             st.write(message["content"])
 
-    # Show clarification form when needed
-    if st.session_state.pending_submission is not None:
+    # Use Streamlit's native chat composer so the message and receipt
+    # are submitted together from one chat-style input.
+    if st.session_state.pending_submission is None:
+        chat_submission = st.chat_input(
+            "Message Tareeq... (e.g. 250 EGP for fuel today)",
+            accept_file="multiple",
+            file_type=[
+                "jpg", "jpeg", "png", "webp",
+                "heic", "heif", "bmp", "gif",
+            ],
+            key=f"expense_chat_input_{st.session_state.get('chat_input_version', 0)}",
+        )
 
+        if chat_submission is not None:
+            prompt = (chat_submission.text or "").strip()
+            uploaded_files = chat_submission.files or []
+
+            if len(uploaded_files) > 1:
+                st.warning("Please attach one receipt image per message.")
+            else:
+                uploaded_image = uploaded_files[0] if uploaded_files else None
+                image_bytes = (
+                    uploaded_image.getvalue()
+                    if uploaded_image is not None
+                    else None
+                )
+                image_mime_type = (
+                    uploaded_image.type
+                    if uploaded_image is not None
+                    else None
+                )
+
+                if not prompt and image_bytes is None:
+                    st.warning(
+                        "Please type an expense or attach a receipt image."
+                    )
+                else:
+                    user_content = prompt or "📎 Receipt image submitted."
+                    if image_bytes is not None:
+                        user_content += "\n📎 Receipt attached."
+
+                    add_message("user", user_content)
+
+                    source_type = (
+                        SourceType.IMAGE
+                        if image_bytes is not None
+                        else SourceType.TEXT
+                    )
+
+                    with st.spinner("Reviewing your expense..."):
+                        process_extraction(
+                            message=prompt,
+                            image_bytes=image_bytes,
+                            image_mime_type=image_mime_type,
+                            technician=technician_name,
+                            source_type=source_type,
+                        )
+
+                    # A new widget key clears the previous message and file.
+                    st.session_state.chat_input_version = (
+                        st.session_state.get("chat_input_version", 0) + 1
+                    )
+                    st.rerun()
+
+    else:
+        # Clarification is handled as the next message in the same chat.
         st.info(
-            "The previous expense needs clarification "
-            "before it can be saved."
+            "I need one more detail before I can save this expense."
         )
 
         pending = st.session_state.pending_submission
+        clarification_reply = st.chat_input(
+            pending["clarification_question"]
+            or "Please clarify the expense details.",
+            key=f"clarification_chat_input_{st.session_state.get('clarification_input_version', 0)}",
+        )
 
-        with st.form("clarification_form"):
-
-            st.write(
-                pending["clarification_question"]
-            )
-
-            clarification_reply = st.text_input(
-                "Your clarification:",
-                placeholder="Enter the missing information...",
-            )
-
-            clarification_submitted = st.form_submit_button(
-                "Submit Clarification"
-            )
-
-        if clarification_submitted:
-
+        if clarification_reply is not None:
             if not clarification_reply.strip():
-
-                st.warning(
-                    "Please enter your clarification first."
-                )
-
+                st.warning("Please enter the missing information.")
             else:
+                add_message("user", clarification_reply.strip())
 
-                add_message(
-                    "user",
-                    clarification_reply.strip(),
+                clarification_context = build_clarification_context(
+                    original_message=pending["original_message"],
+                    clarification_question=pending["clarification_question"],
+                    user_reply=clarification_reply,
                 )
 
-                clarification_context = (
-                    build_clarification_context(
-                        original_message=pending[
-                            "original_message"
-                        ],
-                        clarification_question=pending[
-                            "clarification_question"
-                        ],
-                        user_reply=clarification_reply,
+                with st.spinner("Updating and checking your expense..."):
+                    process_extraction(
+                        message=clarification_context,
+                        image_bytes=pending["image_bytes"],
+                        image_mime_type=pending["image_mime_type"],
+                        technician=technician_name,
+                        source_type=pending["source_type"],
                     )
+
+                st.session_state.clarification_input_version = (
+                    st.session_state.get("clarification_input_version", 0) + 1
                 )
-
-                process_extraction(
-                    message=clarification_context,
-                    image_bytes=pending["image_bytes"],
-                    image_mime_type=pending["image_mime_type"],
-                    technician=technician_name,
-                    source_type=pending["source_type"],
-                )
-
-                st.rerun()
-
-    else:
-
-        # New expense submission
-        with st.form("expense_form"):
-
-            message = st.text_area(
-                "Expense details",
-                placeholder=(
-                    "Example: I paid 250 EGP for fuel today."
-                ),
-            )
-
-            uploaded_image = st.file_uploader(
-                "Attach a receipt image (optional)",
-                type=[
-                    "jpg",
-                    "jpeg",
-                    "png",
-                    "webp",
-                    "heic",
-                    "heif",
-                    "bmp",
-                    "gif",
-                ],
-            )
-
-            submitted = st.form_submit_button(
-                "Send Expense"
-            )
-
-        if submitted:
-
-            image_bytes = (
-                uploaded_image.getvalue()
-                if uploaded_image is not None
-                else None
-            )
-
-            image_mime_type = (
-                uploaded_image.type
-                if uploaded_image is not None
-                else None
-            )
-
-            if not message.strip() and image_bytes is None:
-
-                st.warning(
-                    "Please enter an expense message "
-                    "or upload a receipt image."
-                )
-
-            else:
-
-                add_message(
-                    "user",
-                    message.strip()
-                    if message.strip()
-                    else "📎 Receipt image submitted.",
-                )
-
-                source_type = (
-                    SourceType.IMAGE
-                    if image_bytes is not None
-                    else SourceType.TEXT
-                )
-
-                process_extraction(
-                    message=message,
-                    image_bytes=image_bytes,
-                    image_mime_type=image_mime_type,
-                    technician=technician_name,
-                    source_type=source_type,
-                )
-
                 st.rerun()
 
 
