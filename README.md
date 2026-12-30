@@ -1,7 +1,4 @@
-from pathlib import Path
-
-out_dir = Path("/mnt/data")
-readme = r"""# Tareeq Expense Tracker
+# Tareeq Expense Tracker
 
 An AI-powered expense tracking application for field technicians, built with **Streamlit**, **Google Gemini**, **Pydantic**, and **SQLite**.
 
@@ -189,8 +186,8 @@ Make sure the following are installed:
 ### Clone the Repository
 
 ```bash
-git clone <your-repository-url>
-cd expense-tracker
+git clone https://github.com/rahmamo1/tareeq-expense-tracker.git
+cd tareeq-expense-tracker
 ```
 
 Replace `<your-repository-url>` with the URL of your GitHub repository.
@@ -379,17 +376,9 @@ The save operation uses a transaction for a batch of expenses. If a database err
 
 This project demonstrates an end-to-end AI-assisted expense tracking workflow, including multimodal input, structured extraction, validation, clarification handling, persistent storage, dashboard reporting, and automated tests.
 
-"""
-requirements = """streamlit
-pandas
-google-genai
-pydantic
-python-dotenv
-pytest
-"""
-readme_path = out_dir / "README.md"
-req_path = out_dir / "requirements.txt"
-readme_path.write_text(readme, encoding="utf-8", newline="\n")
-req_path.write_text(requirements, encoding="utf-8", newline="\n")
-print(f"Created: {readme_path}")
-print(f"Created: {req_path}")
+
+---
+
+## Project Context
+
+This project was developed as an individual task for the **Applied AI & GenAI Development Bootcamp**, under the **ITIDA Train to Hire Program**, delivered by **Sprints in collaboration with ITIDA**.
